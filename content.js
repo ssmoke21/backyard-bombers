@@ -75,6 +75,29 @@ const CONFIG = {
   mishitChance: 0.55,     // multiplied by (1 - bat accuracy)
   mishitKeep: 0.25,       // how much distance a foul ball keeps
 
+  // ---- Streak ----------------------------------------------------------
+  // Chain clean hits together and you earn BONUS FEET on top of the distance.
+  // Only solid contact keeps the chain alive - a late swing, a whiff or a sliced
+  // foul resets you to nothing. Because it pays a bonus rather than multiplying
+  // your score, the boss targets further down still mean what they always meant.
+  //
+  // The chain is judged on your TIMING ONLY, before the overswing penalty is
+  // taken off. That is deliberate: a kid who reads the pitch right but holds the
+  // button too long still gets credit for the read. Watching the ball is a skill
+  // a seven-year-old can learn; managing the power meter is not, yet.
+  //
+  // The bonus keeps growing the whole way up, so pitch 8 of a chain is worth
+  // far more than pitch 2. That is the whole point - it gives a round an arc.
+  streakMinQuality: 0.50,   // how cleanly timed a hit must be to count (0 to 1)
+  streakBonusFeet: 40,      // bonus feet for EACH level above the first
+  streakMaxLevel: 10,       // the chain stops growing here (10 = never, in a 10-pitch round)
+
+  // ---- Slow motion -------------------------------------------------------
+  // A big enough hit drops the whole game into slow motion for a moment.
+  slowMoFeet: 450,          // a hit this far triggers it
+  slowMoScale: 0.25,        // 0.25 = quarter speed. Lower = slower.
+  slowMoSeconds: 0.40,      // how long it lasts, in real-world seconds
+
   // ---- Round -----------------------------------------------------------
   pitchesPerRound: 10,
   windupSeconds: 1.1,     // pause + wind-up before each pitch

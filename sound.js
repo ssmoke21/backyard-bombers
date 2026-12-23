@@ -171,6 +171,19 @@ const sfx = {
     tone({ freq: 2100, to: 2650, dur: 0.16, type: "sine", vol: 0.08, delay: 0.16 });
   },
 
+  // The streak chain ticks up. Climbs a note higher every level.
+  streak: function (level) {
+    const base = 520 * Math.pow(1.26, clamp01((level - 2) / 3) * 3);
+    tone({ freq: base, to: base * 1.5, dur: 0.09, type: "triangle", vol: 0.10 });
+    tone({ freq: base * 1.5, to: base * 2, dur: 0.11, type: "sine", vol: 0.08, delay: 0.07 });
+  },
+
+  // The chain snaps. A sad little two-note drop.
+  streakBreak: function () {
+    tone({ freq: 440, to: 300, dur: 0.12, type: "triangle", vol: 0.07 });
+    tone({ freq: 300, to: 190, dur: 0.18, type: "triangle", vol: 0.06, delay: 0.10 });
+  },
+
   // Ball comes down
   land: function (dist) {
     if (dist <= 0) return;

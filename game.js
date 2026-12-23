@@ -321,6 +321,9 @@ function makePlayer(name) {
     totalDistance: 0,
     bestHit: 0,
     hitCount: 0,          // used by the baguette, which crumbles as you go
+    streak: 0,            // how many solid hits in a row, right now
+    bestStreak: 0,        // the longest chain this round
+    streakBonus: 0,       // bonus feet the chain has paid out this round
     swings: [],
     played: false,        // versus: has this player had their turn yet
   };
@@ -375,6 +378,8 @@ const swing = {
 const result = {
   show: false, headline: "", sub: "", taunt: "", announcer: "",
   landmarkEmoji: "", distance: 0, sweet: false,
+  solid: false,           // did this swing count toward the streak
+  streakLevel: 0, streakBonus: 0, streakLost: 0,
 };
 
 // Visual effects owned by the bosses
@@ -390,6 +395,7 @@ const fx = {
   chaseCaught: 0,
   shake: 0,               // screen shake, in pixels
   flash: 0,               // white flash on a sweet spot hit
+  slowMo: 0,              // slow motion on a monster hit, real seconds left
   crowdJump: 0,           // the crowd is on its feet
 };
 
@@ -439,7 +445,8 @@ function pauseGame() {
     (versus ? "<b>" + escapeHtml(P().name) + "</b> — turn " + (game.turn + 1) + " of " + game.playerCount + "<br>" : "") +
     "Pitch <b>" + game.pitchNumber + " / " + CONFIG.pitchesPerRound + "</b> against <b>" + boss().name + "</b><br>" +
     "<b>" + Math.round(P().totalDistance).toLocaleString() + " ft</b>" +
-    (versus ? " so far" : " of <b>" + boss().target.toLocaleString() + " ft</b>");
+    (versus ? " so far" : " of <b>" + boss().target.toLocaleString() + " ft</b>") +
+    (P().streak >= 2 ? "<br>On a <b>" + P().streak + " hit streak</b>" : "");
   document.getElementById("btn-pause-sound").textContent = SOUND.enabled ? "🔊 SOUND" : "🔇 MUTED";
   document.getElementById("btn-pause-restart").textContent = versus ? "RESTART TURN" : "RESTART ROUND";
   document.getElementById("btn-pause-quit").textContent = versus ? "QUIT THE GAME" : "QUIT TO LINEUP";
@@ -649,7 +656,11 @@ function endTurn() {
   document.getElementById("vturn-stats").innerHTML =
     "<span class='big-num'>" + Math.round(p.totalDistance).toLocaleString() + " ft</span>" +
     "with the " + BATS[p.batId].emoji + " " + BATS[p.batId].name + "<br>" +
-    "Longest bomb: <b>" + Math.round(p.bestHit) + " ft</b>";
+    "Longest bomb: <b>" + Math.round(p.bestHit) + " ft</b>" +
+    (p.bestStreak >= 2
+      ? "<br>Best streak: <b>" + p.bestStreak + " in a row</b>" +
+        (p.streakBonus > 0 ? " (+" + Math.round(p.streakBonus).toLocaleString() + " ft)" : "")
+      : "");
 
   const done = players.filter(function (x) { return x.played; })
                       .slice().sort(function (a, b) { return b.totalDistance - a.totalDistance; });
@@ -830,6 +841,9 @@ function startRound() {
   p.totalDistance = 0;
   p.bestHit = 0;
   p.hitCount = 0;
+  p.streak = 0;
+  p.bestStreak = 0;
+  p.streakBonus = 0;
   p.swings = [];
   game.pitchNumber = 0;
   game.warnings = 0;
@@ -851,7 +865,7 @@ function clearFx() {
   fx.speech = ""; fx.speechTimer = 0;
   fx.message = ""; fx.messageTimer = 0;
   fx.chase = null; fx.chaseCaught = 0;
-  fx.shake = 0; fx.flash = 0; fx.crowdJump = 0;
+  fx.shake = 0; fx.flash = 0; fx.crowdJump = 0; fx.slowMo = 0;
   particles.length = 0;
 }
 
@@ -989,7 +1003,11 @@ function endRound() {
   document.getElementById("round-stats").innerHTML =
     "<span class='big-num" + (won ? "" : " miss") + "'>" + Math.round(p.totalDistance).toLocaleString() + " ft</span>" +
     "you needed <b>" + b.target.toLocaleString() + " ft</b><br>" +
-    "Longest bomb: <b>" + Math.round(p.bestHit) + " ft</b>";
+    "Longest bomb: <b>" + Math.round(p.bestHit) + " ft</b>" +
+    (p.bestStreak >= 2
+      ? "<br>Best streak: <b>" + p.bestStreak + " in a row</b>" +
+        (p.streakBonus > 0 ? " (+" + Math.round(p.streakBonus).toLocaleString() + " ft bonus)" : "")
+      : "");
 
   const closer = pick(pitcher().lines[won ? "win" : "lose"]);
   let extra = "<i>" + closer + "</i>";
@@ -1103,6 +1121,9 @@ function doSwing() {
     timingWord = errMs < 0 ? "Swung at nothing" : "Never saw it";
   }
   const sweet = quality >= 0.999;
+  // Stash the timing verdict before anything else chips away at it. The streak
+  // chain is judged on this, not on the final quality - see CONFIG.streakMinQuality.
+  const timingQuality = quality;
 
   // ---- Power -----------------------------------------------------------
   const meter = swing.meter;
@@ -1131,6 +1152,7 @@ function doSwing() {
     spawnParticles(W / 2, CONFIG.plateY - 40, 8, {
       emojis: ["💨"], speed: 190, gravity: 260, life: 0.5, size: 20,
     });
+    result.solid = false;
     recordSwing(0, overswing > 0.35 ? "You swung out of your shoes" : timingWord, false);
     return;
   }
@@ -1153,6 +1175,13 @@ function doSwing() {
 
   dist = Math.max(4, dist);
   p.hitCount++;
+
+  // Did this one keep the streak alive? Cleanly timed AND not sliced foul.
+  // Judged on timing alone, so overswinging costs you distance but not the chain.
+  result.solid = timingQuality >= CONFIG.streakMinQuality && !mishit;
+
+  // A big enough hit slows the whole world down for a moment.
+  if (dist >= CONFIG.slowMoFeet) fx.slowMo = CONFIG.slowMoSeconds;
 
   // ---- Launch ----------------------------------------------------------
   let angle = bt.lineDriveAngle
@@ -1221,8 +1250,32 @@ function flightGravity() {
 function recordSwing(dist, timingWord, sweet, headlineOverride) {
   const p = P();
   p.swings.push(dist);
-  p.totalDistance += dist;
   if (dist > p.bestHit) p.bestHit = dist;
+
+  // ---- The streak chain -------------------------------------------------
+  // result.solid was decided back in doSwing (or cleared by a whiff/strike).
+  // Dottie running one down does NOT break it - you hit that ball properly,
+  // she just got there first.
+  const solid = result.solid && dist > 0;
+  result.streakLost = 0;
+  if (solid) {
+    p.streak++;
+    if (p.streak > p.bestStreak) p.bestStreak = p.streak;
+  } else {
+    if (p.streak >= 2) result.streakLost = p.streak;
+    p.streak = 0;
+  }
+  const level = Math.min(p.streak, CONFIG.streakMaxLevel);
+  const bonus = level >= 2 ? (level - 1) * CONFIG.streakBonusFeet : 0;
+  result.streakLevel = p.streak;
+  result.streakBonus = bonus;
+  p.streakBonus += bonus;
+  if (bonus > 0) sfx.streak(level);
+  else if (result.streakLost >= 2) sfx.streakBreak();
+
+  // Bonus feet count toward the boss target, but never toward "longest bomb" -
+  // that stays an honest measure of one swing.
+  p.totalDistance += dist + bonus;
 
   const pit = pitcher();
 
@@ -1363,6 +1416,7 @@ function update(dt) {
       else if (!swing.done) {
         swing.done = true;
         sfx.strike();
+        result.solid = false;
         recordSwing(0, "You watched it go by", false, "STRIKE!");
       }
     }
@@ -1934,6 +1988,8 @@ function drawHUD() {
   ctx.fillStyle = beating ? "#7cf07c" : "#ffe14d";
   ctx.fillRect(12, 47, barW * clamp(p.totalDistance / goal, 0, 1), 4);
 
+  drawStreakChip(p);
+
   if (game.state === "flight") {
     ctx.textAlign = "center";
     ctx.fillStyle = "#ffe14d";
@@ -1965,6 +2021,34 @@ function drawHUD() {
   if (result.show) drawResultBanner();
 }
 
+// The little burning chip under the pitch counter. Only shows once the chain
+// is actually worth something, so pitch one isn't cluttered.
+function drawStreakChip(p) {
+  if (p.streak < 2) return;
+  const level = Math.min(p.streak, CONFIG.streakMaxLevel);
+  const bonus = (level - 1) * CONFIG.streakBonusFeet;
+  const label = "x" + p.streak + "   +" + bonus + " ft";
+
+  ctx.font = "bold 14px Verdana";
+  const w = 30 + ctx.measureText(label).width + 12;
+  const y = 58, h = 26;
+
+  ctx.fillStyle = "rgba(0,0,0,0.55)";
+  roundRect(12, y, w, h, 8);
+  ctx.fill();
+  ctx.strokeStyle = p.streak >= CONFIG.streakMaxLevel ? "#ffb347" : "rgba(255,179,71,0.5)";
+  ctx.lineWidth = 2;
+  roundRect(12, y, w, h, 8);
+  ctx.stroke();
+
+  drawEmoji("🔥", 28, y + h / 2, 17);
+  ctx.fillStyle = "#ffb347";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.font = "bold 14px Verdana";
+  ctx.fillText(label, 42, y + h / 2 + 1);
+}
+
 function drawResultBanner() {
   // Work out how tall the box needs to be before drawing anything.
   ctx.font = "bold 20px Verdana";
@@ -1980,6 +2064,8 @@ function drawResultBanner() {
   headLines.forEach(function (t) { rows.push({ kind: "head", text: t, h: 24 }); });
   rows.push({ kind: "gap", h: 14 });
   rows.push({ kind: "dist", h: 40 });
+  if (result.streakBonus > 0) rows.push({ kind: "streak", h: 24 });
+  else if (result.streakLost >= 2) rows.push({ kind: "streaklost", h: 20 });
   if (result.sub) rows.push({ kind: "sub", text: result.sub, h: 20 });
   annLines.forEach(function (t, i) {
     rows.push({ kind: "ann", text: t, h: 19, first: i === 0 });
@@ -1996,7 +2082,9 @@ function drawResultBanner() {
   ctx.translate(0, (1 - easeOut(pop)) * -24);
   ctx.globalAlpha = pop;
 
-  ctx.fillStyle = "rgba(0,0,0,0.78)";
+  // Nearly opaque on purpose: Nana's desserts drift behind this box and a
+  // pie floating through the middle of a word is hard to read.
+  ctx.fillStyle = "rgba(0,0,0,0.90)";
   roundRect(20, boxY, W - 40, boxH, 14);
   ctx.fill();
   ctx.strokeStyle = result.sweet ? "#ffe14d" : "rgba(255,255,255,0.25)";
@@ -2022,6 +2110,15 @@ function drawResultBanner() {
       ctx.fillStyle = "#7cf07c";
       ctx.font = "bold 38px Verdana";
       ctx.fillText(Math.round(result.distance).toLocaleString() + " ft", W / 2, mid);
+    } else if (r.kind === "streak") {
+      ctx.fillStyle = "#ffb347";
+      ctx.font = "bold 17px Verdana";
+      ctx.fillText("STREAK x" + result.streakLevel + "    + " +
+        result.streakBonus.toLocaleString() + " ft", W / 2, mid);
+    } else if (r.kind === "streaklost") {
+      ctx.fillStyle = "#c98b8b";
+      ctx.font = "13px Verdana";
+      ctx.fillText("streak of " + result.streakLost + " broken", W / 2, mid);
     } else if (r.kind === "sub") {
       ctx.fillStyle = "#8fa6bb";
       ctx.font = "13px Verdana";
@@ -2116,8 +2213,15 @@ function pick(list) { return (list && list.length) ? list[Math.floor(Math.random
 
 let lastTime = performance.now();
 function frame(now) {
-  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  let dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
+
+  // Slow motion on a monster hit. The countdown runs in real seconds; the
+  // game world is what slows down.
+  if (fx.slowMo > 0 && !game.paused) {
+    fx.slowMo = Math.max(0, fx.slowMo - dt);
+    dt *= CONFIG.slowMoScale;
+  }
 
   update(dt);
 

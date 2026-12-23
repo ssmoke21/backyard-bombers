@@ -147,6 +147,39 @@ button.danger { background: linear-gradient(#ff6b5c, #d63b2c); color: #fff; bord
 /* Ghosted, but still readable - you need to see what is left to win. */
 .bossrow .medals .off { opacity: .45; filter: grayscale(.9); }
 
+/* ---- Trophy room ---- */
+#trophy-top { font-size: 14px; line-height: 1.7; margin-bottom: 4px; }
+#trophy-top b { color: #ffe14d; }
+
+.trophyboss {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 10px; margin-bottom: 6px;
+  border-radius: 10px; background: rgba(255,255,255,.05);
+  text-align: left;
+}
+.trophyboss .face { font-size: 24px; line-height: 1; }
+.trophyboss .nm { font-size: 14px; font-weight: bold; }
+.trophyboss .mr { font-size: 15px; letter-spacing: 3px; }
+.trophyboss .mr .off { opacity: .45; filter: grayscale(.9); }
+.trophyboss .todo { font-size: 11px; color: #9fb2c4; }
+
+.trophyrow {
+  display: flex; justify-content: space-between; gap: 14px;
+  font-size: 13px; padding: 4px 10px;
+  border-bottom: 1px solid rgba(255,255,255,.07);
+}
+.trophyrow b { color: #7cf0d0; }
+.trophyrow.none b { color: #6c7a89; font-weight: normal; }
+
+.hatgrid { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.hatchip {
+  width: 72px; padding: 6px 2px; border-radius: 10px;
+  background: rgba(255,255,255,.05); font-size: 10px; line-height: 1.3;
+}
+.hatchip .face { font-size: 22px; }
+.hatchip.locked { opacity: .45; }
+.hatchip.locked .face { filter: grayscale(1); }
+
 /* ---- Medals on the round-over screen ---- */
 .newmedal {
   display: block;

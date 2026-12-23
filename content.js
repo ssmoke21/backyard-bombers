@@ -36,6 +36,7 @@ const CONFIG = {
   foulLineSpread: 0.72,   // how wide the foul lines open up (1.0 = a full 45 degrees)
   batterSize: 92,         // how big the batter is drawn
   batterOffset: 36,       // how far the batter stands to the left of the plate
+  hatSize: 0.46,          // hat size as a fraction of the batter. Bigger = sillier.
 
   // ---- Swing feel ------------------------------------------------------
   chargeSeconds: 0.75,    // time for the power meter to fill from 0 to FULL
@@ -100,6 +101,7 @@ const CONFIG = {
 
   // ---- Round -----------------------------------------------------------
   pitchesPerRound: 10,
+  introSeconds: 2.6,      // the "NANA vs YOU" card before the first pitch (tap to skip)
   windupSeconds: 1.1,     // pause + wind-up before each pitch
   resultSeconds: 2.0,     // how long the result banner sits there
   citationFeet: 320,      // a homer this big makes Uncle Matt lose it
@@ -124,24 +126,30 @@ const CHARACTERS = {
     chaos: 0,             // random bonus on every hit
     dropChance: 0,        // chance of comically losing the bat
     mouth: false,         // dogs hold the bat in their mouth
+    // Where the hat sits, as a fraction of the batter's size. Nudge these if a
+    // hat ends up floating or swallowed. Negative Y is up.
+    hatX: 0.00, hatY: -0.95,
   },
   zeus: {
     name: "Zeus",
     emoji: "🐕‍🦺",
     joke: "Old, black and wise. Swings slow. Already knows where the ball is going.",
     chargeSpeed: 0.70, windowMod: 1.50, powerMod: 1.00, chaos: 0, dropChance: 0, mouth: true,
+    hatX: -0.16, hatY: -0.80,
   },
   dottie: {
     name: "Dottie",
     emoji: "🐕",
     joke: "Blonde. Fast as a cheetah. Absolutely no time for thinking.",
     chargeSpeed: 1.70, windowMod: 0.68, powerMod: 1.05, chaos: 0, dropChance: 0, mouth: true,
+    hatX: -0.18, hatY: -0.78,
   },
   georgia: {
     name: "Georgia",
     emoji: "🐩",
     joke: "Brown, bouncy, full of love. Every swing is a surprise, including to her.",
     chargeSpeed: 1.10, windowMod: 1.00, powerMod: 1.00, chaos: 0.55, dropChance: 0.12, mouth: true,
+    hatX: -0.18, hatY: -0.80,
     // Every so often she just launches one into space. Georgia paired with the
     // Banana Peel is the strongest combo in the game at every skill level - turn
     // these two down if that combo is winning every versus game at your house.
@@ -477,6 +485,40 @@ const BOSSES = {
 
 
 /* ==========================================================================
+   HATS - pure decoration. They do absolutely nothing to how you hit the ball
+   and that is the point.
+
+   `need` is how many medals you must have won IN TOTAL before a hat turns up.
+   You don't spend them - once you have the medals the hat is yours forever, so
+   nobody has to decide whether a hat is worth more than a crown.
+   There are 20 medals in the game, so the last hat needs every single one.
+   ========================================================================== */
+
+const HATS = {
+  none:     { name: "No Hat",      emoji: "➖",  need: 0,
+              joke: "Just your own hair, out in the open. Very brave." },
+  cap:      { name: "Ball Cap",    emoji: "🧢", need: 1,
+              joke: "A baseball hat, for baseball. Nobody can fault the logic." },
+  sunHat:   { name: "Nana's Sun Hat", emoji: "👒", need: 2,
+              joke: "Borrowed from the garden. She says you can keep it." },
+  helmet:   { name: "Safety Helmet", emoji: "⛑️", need: 4,
+              joke: "Uncle Matt will not let you bat without it. He is not joking." },
+  bucket:   { name: "Bucket",      emoji: "🪣",  need: 6,
+              joke: "It is a bucket. On your head. You cannot see a thing." },
+  duck:     { name: "Rubber Duck", emoji: "🦆", need: 9,
+              joke: "He rides up there now. He has opinions about your swing." },
+  party:    { name: "Party Hat",   emoji: "🎉", need: 12,
+              joke: "Every single pitch is a celebration. Exhausting, honestly." },
+  pineapple:{ name: "Pineapple",   emoji: "🍍", need: 15,
+              joke: "Nobody has asked why. Everybody has noticed." },
+  topHat:   { name: "Top Hat",     emoji: "🎩", need: 18,
+              joke: "An extremely fancy hat for an extremely silly game." },
+  crown:    { name: "The Crown",   emoji: "👑", need: 20,
+              joke: "Every medal in the game. You have earned the right to be smug." },
+};
+
+
+/* ==========================================================================
    MEDALS - four per boss, so a boss you have already beaten is still worth
    coming back to. Medals are also the currency you buy hats with (see HATS).
 
@@ -485,13 +527,13 @@ const BOSSES = {
 
 const MEDALS = {
   win:   { emoji: "🥇", name: "Beat them",
-           blurb: function (b) { return "Score " + b.target.toLocaleString() + " ft in a round"; } },
+           blurb: function (b) { return "score " + b.target.toLocaleString() + " ft"; } },
   clean: { emoji: "⭐", name: "No whiffs",
-           blurb: function (b) { return "Touch all ten pitches"; } },
+           blurb: function (b) { return "no whiffs"; } },
   bomb:  { emoji: "💥", name: "Big bomb",
-           blurb: function (b) { return "One hit of " + b.medals.bomb.toLocaleString() + " ft"; } },
+           blurb: function (b) { return "a " + b.medals.bomb.toLocaleString() + " ft bomb"; } },
   chain: { emoji: "🔥", name: "Hot streak",
-           blurb: function (b) { return b.medals.chain + " solid hits in a row"; } },
+           blurb: function (b) { return "a streak of " + b.medals.chain; } },
 };
 const MEDAL_ORDER = ["win", "clean", "bomb", "chain"];
 

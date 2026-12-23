@@ -59,6 +59,72 @@ Other useful knobs, all in `CONFIG` at the top of `content.js`:
 - `overswingPenalty` — how badly a full red meter hurts
 - `baseDistance` — how far everything goes
 
+## Streaks
+
+Chain solid hits together and you earn **bonus feet** on top of the distance.
+The bonus keeps growing the whole way up — +40 ft at a streak of 2, +240 at 7,
++360 at 10 — so pitch 8 of a chain is worth six times pitch 2. A flawless
+10-pitch round is worth 1,800 ft of bonus on its own.
+
+It pays a bonus rather than multiplying your score, which is why the boss
+targets above still mean what they always meant.
+
+**The chain is judged on your timing only**, before the overswing penalty comes
+off. That's deliberate: a kid who reads the pitch right but holds the button too
+long still gets credit for the read. Watching the ball is a skill a seven-year-old
+can learn; managing the power meter is not, yet. Measured over 1,500 simulated
+rounds a boss, judging on timing lifts a young player's best chain from 2.6 to
+4.1 and leaves skilled play untouched.
+
+A whiff, a late swing or a ball sliced foul resets you to nothing. Dottie running
+one down does *not* — you hit that ball properly, she just got there first.
+
+Knobs in `CONFIG`:
+
+- `streakMinQuality` — how cleanly timed a hit must be to count (0 to 1)
+- `streakBonusFeet` — bonus feet for each level above the first
+- `streakMaxLevel` — where the chain stops growing (10 = never, in a 10-pitch round)
+
+## Medals, hats and the trophy room
+
+Four medals a boss, **20 in all**, so a boss you've already beaten is still
+worth playing:
+
+| Medal | How you get it |
+|---|---|
+| 🥇 Beat them | Score their target |
+| ⭐ No whiffs | Touch all ten pitches |
+| 💥 Big bomb | One hit over that boss's bomb distance |
+| 🔥 Hot streak | A long enough chain of solid hits |
+
+The bomb and chain numbers live in each boss's `medals` block in `content.js`.
+They were picked by simulating 5,000 rounds a boss and sit near the 70th
+percentile for a decent player, so they land about a third of the time. Lower
+them to hand medals out more freely.
+
+**Hats** (the `HATS` block) are pure decoration and do nothing at all to how
+you hit the ball. Each one has a `need` — how many medals you must have won in
+total before it turns up. You don't *spend* medals, so nobody has to decide
+whether a hat is worth more than a crown. Ten hats, from the Ball Cap at 1 medal
+to The Crown at all 20.
+
+If a hat sits badly on somebody's head, each character has `hatX` and `hatY`
+in `CHARACTERS` — fractions of the batter's size, negative Y is up — and
+`CONFIG.hatSize` makes every hat bigger or smaller at once.
+
+**🏆 TROPHY ROOM** on the title screen shows medals won, what's still to win for
+each boss, your longest hit at each place, and every hat.
+
+## The best line
+
+A dashed line sits across the field at your longest hit ever **at that place**.
+When the ball goes past it, the line turns teal and says PASSED YOUR BEST. It's
+hidden while the camera is down at the plate, so it never clutters the pitch.
+
+Tracked per field and **solo only** — in versus the device is being passed
+around, and one person's record sitting on the field all game would just be
+confusing.
+
 ## The five fields
 
 Each boss plays at their own place. They're all in the `FIELDS` block in
@@ -69,7 +135,7 @@ the scenery out past the fence, and that field's own landmark list.
 |---|---|---|
 | Nana | The Backyard (wooden privacy fence, tomato plants) | 160 ft |
 | Pop | The Neighbourhood Field (chain link, snack stand) | 280 ft |
-| Pat & Joey | Boro Park, Milltown (playground, tennis courts, duck pond) | 300 ft |
+| Pat & Joey | Boro Park, Milltown (playground, tennis courts, community pool) | 300 ft |
 | Uncle Matt | The City Lot (concrete wall, taxis, skyline) | 320 ft |
 | The Dogs | Backyard Bombers Park — night game, under the lights | 400 ft |
 
@@ -109,15 +175,29 @@ measured shape of it, so you can tune if you want. Average round vs Pop:
 
 | Combo | Sharp timing | Sloppy (a kid) | Flailing |
 |---|---|---|---|
-| Batter + Regular | 4,719 | 3,711 | 2,546 |
-| Zeus + Pool Noodle | 2,575 | 2,575 | **2,451** |
-| Batter + Banana | 6,498 | 4,268 | 1,983 |
-| Georgia + Banana | 9,261 | 5,130 | 2,983 |
+| Batter + Regular | 6,100 | 2,872 | 2,082 |
+| Zeus + Pool Noodle | 4,655 | 4,668 | **4,281** |
+| Batter + Banana | 5,701 | 2,643 | 1,955 |
+| Georgia + Banana | 7,271 | 3,217 | 2,385 |
+| Georgia + Regular | 7,421 | 3,419 | 2,540 |
+| Batter + Frying Pan | 6,745 | 3,226 | 2,397 |
 
-The Pool Noodle looks weak until you look at the last column: it barely drops at
-all, and it never whiffs. That's the point — it's the floor for a young player.
-Georgia + Banana Peel is the strongest combo at every skill level; if it wins
-every game at your house, turn down `chaosJackpot` on Georgia in `content.js`.
+Look at the Pool Noodle's row: it's practically **flat**. It can barely miss, so
+it holds its streak all ten pitches no matter who is holding it, and the streak
+bonus does the rest. It's mediocre for an expert and the best bat in the game
+for somebody who is flailing — exactly the job it was built for.
+
+The streaks also quietly fixed the old balance problem. Georgia + Banana Peel
+used to run away with every game; the Banana's wild accuracy now keeps breaking
+the chain, so it no longer leads. If some combo still wins every game at your
+house, turn down `chaosJackpot` on Georgia in `content.js`.
+
+## Boss intro cards
+
+Before the first pitch you get a two-and-a-half second card: the boss's faces,
+the venue, their blurb, the target, and what you're walking in with. Tap to skip
+it. Change `CONFIG.introSeconds` to make it longer, shorter, or set it very
+small to skip it entirely.
 
 ## Pausing
 
@@ -147,7 +227,11 @@ In `sound.js`:
 - **Phase 3 — sound, particles, crowd, announcer, landmarks, screen shake** ✅
 - **Phase 4 — versus mode** ✅ (all four phases done)
 
-Plus, since: a pause screen and a different field for every boss.
+Plus, since: a pause screen, a different field for every boss, and then:
+
+- **Streak chain and slow motion** ✅
+- **Medals and the per-field best line** ✅
+- **Hats, boss intro cards and the trophy room** ✅
 
 ## Saving
 

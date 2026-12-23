@@ -23,6 +23,7 @@
       <p class="sub">Ten pitches. Five bosses. Some very silly bats.</p>
       <button class="big" id="btn-play">PLAY</button>
       <button class="big alt" id="btn-versus">👥 VERSUS</button>
+      <button class="big alt" id="btn-trophies">🏆 TROPHY ROOM</button>
       <p class="tiny">Hold anywhere to charge. Let go to swing.<br>(Desktop: hold the SPACEBAR)</p>
     </div>
 
@@ -87,8 +88,27 @@
         <p id="joke-bat" class="joke"></p>
       </div>
 
+      <div class="pickblock">
+        <h3>PICK A HAT</h3>
+        <div id="pick-hats" class="tiles"></div>
+        <p id="joke-hat" class="joke"></p>
+      </div>
+
       <button class="big" id="btn-start">BATTER UP</button>
       <button class="small ghost" id="btn-select-back">← Lineup</button>
+    </div>
+
+    <!-- ---------------- TROPHY ROOM ---------------- -->
+    <div class="screen hidden scrolls" id="screen-trophies">
+      <h2>🏆 TROPHY ROOM</h2>
+      <div id="trophy-top"></div>
+      <h3>MEDALS</h3>
+      <div id="trophy-medals"></div>
+      <h3>LONGEST HIT AT EACH PLACE</h3>
+      <div id="trophy-fields"></div>
+      <h3>HATS</h3>
+      <div id="trophy-hats"></div>
+      <button class="small ghost" id="btn-trophies-back">← Title</button>
     </div>
 
     <!-- ---------------- ROUND OVER ---------------- -->

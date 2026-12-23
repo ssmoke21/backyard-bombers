@@ -23,7 +23,7 @@ const ctx = canvas.getContext("2d");
    ========================================================================== */
 
 const spriteCache = new Map();
-const SPRITE_CACHE_MAX = 520;   // one field needs ~380; see the eviction below
+const SPRITE_CACHE_MAX = 640;   // one field needs ~460 with hats; see the eviction below
 let pixelScale = 1;              // device pixels per game pixel (set in resize)
 
 function spriteBucket(size) {
@@ -192,6 +192,8 @@ function freshSave() {
     best: 0,                        // best single hit, ever
     bestRound: 0,                   // best 10-pitch total, ever
     medals: {},                     // { nana: ["win","bomb"], ... }
+    hat: "none",                    // the hat you're wearing
+    bestStreakEver: 0,              // longest chain of solid hits, ever
     bestByField: {},                // { backyard: 512, ... } longest hit at each place
   };
 }
@@ -210,6 +212,8 @@ function loadSave() {
       characters: Array.isArray(data.characters) ? data.characters.filter(function (c) { return CHARACTERS[c]; }) : f.characters,
       best: data.best || 0,
       bestRound: data.bestRound || 0,
+      hat: HATS[data.hat] ? data.hat : "none",
+      bestStreakEver: data.bestStreakEver || 0,
       medals: cleanMedals(data.medals),
       bestByField: cleanBests(data.bestByField),
     };
@@ -258,6 +262,7 @@ function resetSave() {
   save = freshSave();
   players[0].characterId = "human";
   players[0].batId = "regular";
+  players[0].hatId = "none";
 }
 
 loadSave();
@@ -353,6 +358,7 @@ function makePlayer(name) {
     name: name,
     characterId: "human",
     batId: "regular",
+    hatId: "none",
     totalDistance: 0,
     bestHit: 0,
     hitCount: 0,          // used by the baguette, which crumbles as you go
@@ -368,11 +374,20 @@ function makePlayer(name) {
 // Single player always uses this same object, so your character and bat choice
 // survives a trip through versus mode and back.
 const soloPlayer = makePlayer("Player 1");
+soloPlayer.hatId = save.hat;
 let players = [soloPlayer];
 let currentPlayer = 0;
 function P() { return players[currentPlayer]; }
 function character() { return CHARACTERS[P().characterId]; }
 function bat() { return BATS[P().batId]; }
+function hat() { return HATS[P().hatId] || HATS.none; }
+
+// Hats are unlocked by your medal total, not spent. Once you have the medals
+// the hat is yours; you never have to choose between two of them.
+function availableHats() {
+  const have = medalCount();
+  return Object.keys(HATS).filter(function (id) { return have >= HATS[id].need; });
+}
 
 const game = {
   state: "menu",          // menu | windup | incoming | flight | result | between
@@ -577,12 +592,22 @@ function openSelect() {
   });
   document.getElementById("joke-bat").textContent = bat().joke;
 
+  if (!HATS[P().hatId]) P().hatId = "none";
+  buildTiles("pick-hats", HATS, availableHats(), P().hatId, function (id) {
+    P().hatId = id;
+    if (!versus) { save.hat = id; writeSave(); }   // solo remembers your hat
+    openSelect();
+  }, function (id) {
+    return "🔒 " + HATS[id].need + " medals";
+  });
+  document.getElementById("joke-hat").textContent = hat().joke;
+
   document.getElementById("btn-select-back").textContent = versus ? "← Back" : "← Lineup";
   warmSpritesForRound();     // get a head start while they're still choosing
   showScreen("screen-select");
 }
 
-function buildTiles(containerId, table, unlockedList, selectedId, onPick) {
+function buildTiles(containerId, table, unlockedList, selectedId, onPick, lockLabel) {
   const box = document.getElementById(containerId);
   box.innerHTML = "";
   Object.keys(table).forEach(function (id) {
@@ -591,7 +616,7 @@ function buildTiles(containerId, table, unlockedList, selectedId, onPick) {
     const btn = document.createElement("button");
     btn.className = "tile" + (id === selectedId ? " on" : "") + (unlocked ? "" : " locked");
     btn.innerHTML = "<div class='face'>" + item.emoji + "</div><div class='nm'>" +
-      (unlocked ? item.name : "🔒 Locked") + "</div>";
+      (unlocked ? item.name : (lockLabel ? lockLabel(id, item) : "🔒 Locked")) + "</div>";
     if (unlocked) btn.addEventListener("click", function () { onPick(id); });
     box.appendChild(btn);
   });
@@ -787,6 +812,66 @@ function escapeHtml(s) {
 
 // ---- Settings ------------------------------------------------------------
 // Settings can be opened from several places, so remember where to go back to.
+// ---- Trophy room ---------------------------------------------------------
+function buildTrophies() {
+  const total = BOSS_LADDER.length * MEDAL_ORDER.length;
+  const won = medalCount();
+
+  document.getElementById("trophy-top").innerHTML =
+    "Medals: <b>" + won + " / " + total + "</b><br>" +
+    "Bosses beaten: <b>" + save.ladderIndex + " / " + BOSS_LADDER.length + "</b><br>" +
+    "Longest hit ever: <b>" + Math.round(save.best).toLocaleString() + " ft</b><br>" +
+    "Best round ever: <b>" + Math.round(save.bestRound).toLocaleString() + " ft</b><br>" +
+    "Longest streak ever: <b>" + save.bestStreakEver + " in a row</b>";
+
+  // Per boss: which medals, and what the next one needs.
+  const mw = document.getElementById("trophy-medals");
+  mw.innerHTML = "";
+  BOSS_LADDER.forEach(function (id, i) {
+    const b = BOSSES[id];
+    const have = save.medals[id] || [];
+    const locked = i > save.ladderIndex;
+    const missing = MEDAL_ORDER.filter(function (m) { return have.indexOf(m) < 0; });
+    const row = document.createElement("div");
+    row.className = "trophyboss";
+    row.innerHTML =
+      "<span class='face'>" + b.pitchers[0].emoji + "</span>" +
+      "<span style='flex:1'><span class='nm'>" + escapeHtml(b.shortName || b.name) + "</span><br>" +
+      "<span class='todo'>" + (locked ? "Not unlocked yet"
+        : missing.length === 0 ? "All four. Nothing left to prove."
+        : "Still to win: " + missing.map(function (m) {
+            return MEDALS[m].emoji + " " + MEDALS[m].blurb(b);
+          }).join(" · ")) + "</span></span>" +
+      "<span class='mr'>" + medalStrip(id) + "</span>";
+    mw.appendChild(row);
+  });
+
+  // Longest hit at each place.
+  const fw = document.getElementById("trophy-fields");
+  fw.innerHTML = "";
+  BOSS_LADDER.forEach(function (id) {
+    const fid = BOSSES[id].field;
+    const d = save.bestByField[fid] || 0;
+    const row = document.createElement("div");
+    row.className = "trophyrow" + (d ? "" : " none");
+    row.innerHTML = "<span>" + escapeHtml(FIELDS[fid].name) + "</span><b>" +
+      (d ? Math.round(d).toLocaleString() + " ft" : "not yet") + "</b>";
+    fw.appendChild(row);
+  });
+
+  // Hats.
+  const hw = document.getElementById("trophy-hats");
+  hw.innerHTML = "<div class='hatgrid'>" + Object.keys(HATS).map(function (id) {
+    const h = HATS[id];
+    const open = won >= h.need;
+    return "<div class='hatchip" + (open ? "" : " locked") + "'>" +
+      "<div class='face'>" + h.emoji + "</div>" +
+      (open ? escapeHtml(h.name) : h.need + " medals") + "</div>";
+  }).join("") + "</div>";
+
+  showScreen("screen-trophies");
+}
+
 let settingsBackTo = "screen-ladder";
 
 function openSettings() {
@@ -799,6 +884,7 @@ function openSettings() {
   sb.textContent = SOUND.enabled ? "🔊  SOUND: ON" : "🔇  SOUND: OFF";
   document.getElementById("settings-info").innerHTML =
     "Bosses beaten: <b>" + save.ladderIndex + " / " + BOSS_LADDER.length + "</b><br>" +
+    "Medals won: <b>" + medalCount() + " / " + (BOSS_LADDER.length * MEDAL_ORDER.length) + "</b><br>" +
     "Bats unlocked: <b>" + save.bats.length + " / " + Object.keys(BATS).length + "</b><br>" +
     "Characters unlocked: <b>" + save.characters.length + " / " + Object.keys(CHARACTERS).length + "</b><br>" +
     "Longest hit ever: <b>" + Math.round(save.best) + " ft</b><br>" +
@@ -819,6 +905,8 @@ function onTap(id, fn) {
 
 onTap("btn-play", function () { leaveVersus(); buildLadder(); });
 onTap("btn-ladder-back", function () { showScreen("screen-title"); });
+onTap("btn-trophies", buildTrophies);
+onTap("btn-trophies-back", function () { showScreen("screen-title"); });
 onTap("btn-select-back", function () {
   if (game.mode === "versus") showPassScreen();
   else buildLadder();
@@ -892,7 +980,17 @@ function startRound() {
   warmSpritesForRound();
   hideScreens();
   wakeAudio();
-  nextPitch();
+
+  // Park the ball and the camera somewhere sensible so the intro card has a
+  // tidy picture behind it, then show the card. Tapping skips it.
+  game.pitcherIndex = 0;
+  ball.t = -1; ball.hit = false;
+  ball.dist = CONFIG.mountFeet; ball.height = 5; ball.side = 0;
+  camFeet = 0; camScale = CONFIG.pitchScale;
+  swing.charging = false; swing.meter = 0; swing.done = false; swing.anim = 0;
+  result.show = false;
+  game.state = "intro";
+  game.timer = CONFIG.introSeconds;
 }
 
 function clearFx() {
@@ -1003,6 +1101,7 @@ function endRound() {
 
   if (p.bestHit > save.best) save.best = p.bestHit;
   if (p.totalDistance > save.bestRound) save.bestRound = p.totalDistance;
+  if (p.bestStreak > save.bestStreakEver) save.bestStreakEver = p.bestStreak;
 
   let unlockHtml = "";
   let finalWin = false;
@@ -1124,6 +1223,7 @@ function addButton(parent, label, cls, fn) {
 function pressDown() {
   if (game.paused) return;
   swing.held = true;
+  if (game.state === "intro") { game.timer = 0; nextPitch(); return; }
   if (game.state === "incoming" && !swing.done) swing.charging = true;
   else if (game.state === "result") finishResult();
 }
@@ -1468,6 +1568,12 @@ function update(dt) {
   }
 
   if (game.state === "menu") return;
+
+  if (game.state === "intro") {
+    game.timer -= dt;
+    if (game.timer <= 0) nextPitch();
+    return;
+  }
 
   if (game.state === "between") {
     game.timer -= dt;
@@ -1989,6 +2095,12 @@ function drawBatter() {
 
   drawEmojiBaseline(ch.emoji, x, y, s);
 
+  // The hat. Purely decorative, and it rides along with whatever the batter is.
+  const ht = hat();
+  if (ht.emoji && P().hatId !== "none") {
+    drawEmoji(ht.emoji, x + (ch.hatX || 0) * s, y + (ch.hatY || -0.80) * s, s * CONFIG.hatSize);
+  }
+
   // Dogs bite the bat, so it pivots from the snout and sweeps differently.
   const idleAngle = ch.mouth ? -1.25 : -1.9;
   const endAngle = ch.mouth ? 1.30 : 0.90;
@@ -2070,6 +2182,7 @@ function drawLick() {
 
 function drawHUD() {
   if (game.state === "menu") return;
+  if (game.state === "intro") { drawIntroCard(); return; }
   const p = P();
   const versus = game.mode === "versus";
   const target = boss().target;
@@ -2142,6 +2255,70 @@ function drawHUD() {
   }
 
   if (result.show) drawResultBanner();
+}
+
+// The card before the first pitch. Two and a half seconds of ceremony so each
+// boss feels like an event rather than just the next row in a list.
+function drawIntroCard() {
+  const b = boss();
+  const f = field();
+  const versus = game.mode === "versus";
+  const t = CONFIG.introSeconds - game.timer;
+  const inAnim = easeOut(clamp(t * 4, 0, 1));
+  const outAnim = easeOut(clamp(game.timer * 5, 0, 1));
+  const a = Math.min(inAnim, outAnim);
+
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.fillStyle = "rgba(0,0,0,0.72)";
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.translate(0, (1 - inAnim) * 30);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  // The faces
+  const faces = b.pitchers.map(function (p) { return p.emoji; });
+  const fs = faces.length > 2 ? 66 : 86;
+  const gap = fs * 1.12;
+  faces.forEach(function (e, i) {
+    drawEmoji(e, W / 2 + (i - (faces.length - 1) / 2) * gap, 250, fs);
+  });
+
+  ctx.fillStyle = "#ffe14d";
+  ctx.font = "bold 34px Verdana";
+  ctx.fillText(b.shortName || b.name, W / 2, 340);
+
+  ctx.fillStyle = "#9fb2c4";
+  ctx.font = "14px Verdana";
+  ctx.fillText("at " + f.name, W / 2, 368);
+
+  ctx.font = "15px Verdana";
+  const lines = layoutText(b.blurb, W - 70);
+  ctx.fillStyle = "#eaf3ff";
+  let y = 410;
+  lines.forEach(function (ln) { ctx.fillText(ln, W / 2, y); y += 21; });
+
+  y += 16;
+  ctx.font = "bold 20px Verdana";
+  ctx.fillStyle = "#ffffff";
+  if (versus) {
+    ctx.fillText(P().name + "  —  turn " + (game.turn + 1) + " of " + game.playerCount, W / 2, y);
+  } else {
+    ctx.fillText("BEAT " + b.target.toLocaleString() + " FT", W / 2, y);
+  }
+  y += 30;
+
+  // What you're walking in with
+  ctx.font = "13px Verdana";
+  ctx.fillStyle = "#9fb2c4";
+  ctx.fillText(CHARACTERS[P().characterId].name + "  •  " + BATS[P().batId].name +
+    (P().hatId !== "none" ? "  •  " + HATS[P().hatId].name : ""), W / 2, y);
+
+  ctx.fillStyle = "rgba(255,255,255,0.55)";
+  ctx.font = "13px Verdana";
+  ctx.fillText("tap to start", W / 2, H - 60);
+  ctx.restore();
 }
 
 // The little burning chip under the pitch counter. Only shows once the chain

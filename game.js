@@ -191,6 +191,8 @@ function freshSave() {
     characters: ["human"],
     best: 0,                        // best single hit, ever
     bestRound: 0,                   // best 10-pitch total, ever
+    medals: {},                     // { nana: ["win","bomb"], ... }
+    bestByField: {},                // { backyard: 512, ... } longest hit at each place
   };
 }
 
@@ -208,10 +210,43 @@ function loadSave() {
       characters: Array.isArray(data.characters) ? data.characters.filter(function (c) { return CHARACTERS[c]; }) : f.characters,
       best: data.best || 0,
       bestRound: data.bestRound || 0,
+      medals: cleanMedals(data.medals),
+      bestByField: cleanBests(data.bestByField),
     };
     if (save.bats.indexOf("regular") < 0) save.bats.push("regular");
     if (save.characters.indexOf("human") < 0) save.characters.push("human");
   } catch (e) { save = freshSave(); }
+}
+
+// Throw away anything in storage that isn't a boss we know with medals we
+// know, so an old or hand-edited save can't wedge the menus.
+function cleanMedals(raw) {
+  const out = {};
+  if (!raw || typeof raw !== "object") return out;
+  BOSS_LADDER.forEach(function (id) {
+    const list = raw[id];
+    if (!Array.isArray(list)) return;
+    const keep = list.filter(function (m) { return MEDAL_ORDER.indexOf(m) >= 0; });
+    if (keep.length) out[id] = keep.filter(function (m, i) { return keep.indexOf(m) === i; });
+  });
+  return out;
+}
+
+function cleanBests(raw) {
+  const out = {};
+  if (!raw || typeof raw !== "object") return out;
+  Object.keys(FIELDS).forEach(function (id) {
+    const v = Number(raw[id]);
+    if (isFinite(v) && v > 0) out[id] = v;
+  });
+  return out;
+}
+
+// How many medals have been won in total. Hats are bought with these.
+function medalCount() {
+  let n = 0;
+  BOSS_LADDER.forEach(function (id) { n += (save.medals[id] || []).length; });
+  return n;
 }
 
 function writeSave() {
@@ -321,6 +356,7 @@ function makePlayer(name) {
     totalDistance: 0,
     bestHit: 0,
     hitCount: 0,          // used by the baguette, which crumbles as you go
+    whiffs: 0,            // swings that touched nothing (for the No Whiffs medal)
     streak: 0,            // how many solid hits in a row, right now
     bestStreak: 0,        // the longest chain this round
     streakBonus: 0,       // bonus feet the chain has paid out this round
@@ -380,6 +416,7 @@ const result = {
   landmarkEmoji: "", distance: 0, sweet: false,
   solid: false,           // did this swing count toward the streak
   streakLevel: 0, streakBonus: 0, streakLost: 0,
+  newRecord: false,
 };
 
 // Visual effects owned by the bosses
@@ -484,7 +521,8 @@ function buildLadder() {
     row.innerHTML =
       "<span class='face'>" + b.pitchers[0].emoji + "</span>" +
       "<span class='info'><span class='nm'>" + (beaten ? "✅ " : "") + (b.shortName || b.name) + "</span><br>" +
-      "<span class='tg'>" + (locked ? "Locked - beat the one above" : "Beat " + b.target.toLocaleString() + " ft") + "</span></span>";
+      "<span class='tg'>" + (locked ? "Locked - beat the one above" : "Beat " + b.target.toLocaleString() + " ft") + "</span>" +
+      (locked ? "" : "<span class='medals'>" + medalStrip(id) + "</span>") + "</span>";
     if (!locked) {
       row.addEventListener("click", function () {
         game.bossId = id;
@@ -841,6 +879,7 @@ function startRound() {
   p.totalDistance = 0;
   p.bestHit = 0;
   p.hitCount = 0;
+  p.whiffs = 0;
   p.streak = 0;
   p.bestStreak = 0;
   p.streakBonus = 0;
@@ -958,6 +997,7 @@ function endRound() {
   const p = P();
   const b = boss();
   const won = p.totalDistance >= b.target;
+  const freshMedals = awardMedals(p, b, game.bossId);
   const ladderPos = BOSS_LADDER.indexOf(game.bossId);
   const isLadderBoss = ladderPos === save.ladderIndex;
 
@@ -1015,6 +1055,14 @@ function endRound() {
     extra += "<br><br>Uncle Matt puts you in handcuffs. They are the plastic ones from a Halloween costume. " +
       "You take them off. He nods once and gives you the baguette.";
   }
+  if (freshMedals.length) {
+    extra += "<span class='newmedal'>" +
+      (freshMedals.length > 1 ? "NEW MEDALS" : "NEW MEDAL") + "<br><b>" +
+      freshMedals.map(function (m) { return MEDALS[m].emoji + " " + MEDALS[m].name; }).join("<br>") +
+      "</b><br>" + medalCount() + " of " + (BOSS_LADDER.length * MEDAL_ORDER.length) +
+      " medals won</span>";
+    setTimeout(function () { sfx.unlock(); }, won ? 1100 : 400);
+  }
   extra += unlockHtml;
   document.getElementById("round-extra").innerHTML = extra;
 
@@ -1033,6 +1081,31 @@ function endRound() {
   } else {
     showScreen("screen-round");
   }
+}
+
+// Work out which medals this round earned, and which of those are new.
+function awardMedals(p, b, bossId) {
+  const have = save.medals[bossId] ? save.medals[bossId].slice() : [];
+  const earnedNow = [];
+  if (p.totalDistance >= b.target) earnedNow.push("win");
+  if (p.whiffs === 0) earnedNow.push("clean");
+  if (b.medals && p.bestHit >= b.medals.bomb) earnedNow.push("bomb");
+  if (b.medals && p.bestStreak >= b.medals.chain) earnedNow.push("chain");
+
+  const fresh = earnedNow.filter(function (m) { return have.indexOf(m) < 0; });
+  fresh.forEach(function (m) { have.push(m); });
+  if (have.length) save.medals[bossId] = have;
+  return fresh;
+}
+
+// The medal strip, won ones bright and the rest ghosted.
+function medalStrip(bossId) {
+  const have = save.medals[bossId] || [];
+  return MEDAL_ORDER.map(function (m) {
+    const on = have.indexOf(m) >= 0;
+    return "<span class='" + (on ? "on" : "off") + "' title='" + MEDALS[m].name + "'>" +
+      MEDALS[m].emoji + "</span>";
+  }).join("");
 }
 
 function addButton(parent, label, cls, fn) {
@@ -1257,6 +1330,7 @@ function recordSwing(dist, timingWord, sweet, headlineOverride) {
   // Dottie running one down does NOT break it - you hit that ball properly,
   // she just got there first.
   const solid = result.solid && dist > 0;
+  if (dist <= 0) p.whiffs++;
   result.streakLost = 0;
   if (solid) {
     p.streak++;
@@ -1276,6 +1350,19 @@ function recordSwing(dist, timingWord, sweet, headlineOverride) {
   // Bonus feet count toward the boss target, but never toward "longest bomb" -
   // that stays an honest measure of one swing.
   p.totalDistance += dist + bonus;
+
+  // ---- Longest hit at this place ----------------------------------------
+  // Solo only: in versus the device is being passed around and one person's
+  // record sitting on the field all game would just be confusing.
+  result.newRecord = false;
+  if (game.mode === "solo") {
+    const fid = boss().field;
+    if (dist > (save.bestByField[fid] || 0)) {
+      if (save.bestByField[fid]) result.newRecord = true;   // not the very first one
+      save.bestByField[fid] = dist;
+      writeSave();              // records are rare; keep them even if you quit
+    }
+  }
 
   const pit = pitcher();
 
@@ -1659,6 +1746,42 @@ function drawField() {
   for (let i = 0; i < f.scenery.length; i++) {
     emojiRow(f.scenery[i].feet, f.scenery[i].items, f.scenery[i].size);
   }
+
+  drawBestLine();
+}
+
+// A dashed line across the field at your longest hit here, ever. Drawn last so
+// it stays visible over the fence and the scenery - it's a marker, not scenery
+// itself. Watching the ball sail past your own line is the whole point.
+function drawBestLine() {
+  if (game.mode !== "solo" || game.state === "menu") return;
+  const d = save.bestByField[boss().field] || 0;
+  if (d <= 0) return;
+  const y = worldY(d, 0);
+  if (y < 62 || y > H - 30) return;          // off screen, or under the batter
+
+  const beaten = ball.hit && ball.dist > d;
+  ctx.save();
+  ctx.setLineDash([9, 7]);
+  ctx.strokeStyle = beaten ? "rgba(124,240,208,0.95)" : "rgba(255,255,255,0.55)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, y);
+  ctx.lineTo(W, y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  const label = (beaten ? "PASSED YOUR BEST  " : "YOUR BEST  ") + Math.round(d).toLocaleString() + " ft";
+  ctx.font = "bold 11px Verdana";
+  const tw = ctx.measureText(label).width;
+  ctx.fillStyle = "rgba(0,0,0,0.55)";
+  roundRect(W - tw - 20, y - 15, tw + 12, 15, 4);
+  ctx.fill();
+  ctx.fillStyle = beaten ? "#7cf0d0" : "rgba(255,255,255,0.85)";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, W - 14, y - 7);
+  ctx.restore();
 }
 
 // Night games get a starfield. Deterministic so it doesn't crawl.
@@ -2064,6 +2187,7 @@ function drawResultBanner() {
   headLines.forEach(function (t) { rows.push({ kind: "head", text: t, h: 24 }); });
   rows.push({ kind: "gap", h: 14 });
   rows.push({ kind: "dist", h: 40 });
+  if (result.newRecord) rows.push({ kind: "record", h: 22 });
   if (result.streakBonus > 0) rows.push({ kind: "streak", h: 24 });
   else if (result.streakLost >= 2) rows.push({ kind: "streaklost", h: 20 });
   if (result.sub) rows.push({ kind: "sub", text: result.sub, h: 20 });
@@ -2110,6 +2234,10 @@ function drawResultBanner() {
       ctx.fillStyle = "#7cf07c";
       ctx.font = "bold 38px Verdana";
       ctx.fillText(Math.round(result.distance).toLocaleString() + " ft", W / 2, mid);
+    } else if (r.kind === "record") {
+      ctx.fillStyle = "#7cf0d0";
+      ctx.font = "bold 16px Verdana";
+      ctx.fillText("NEW RECORD AT " + field().name.toUpperCase(), W / 2, mid);
     } else if (r.kind === "streak") {
       ctx.fillStyle = "#ffb347";
       ctx.font = "bold 17px Verdana";

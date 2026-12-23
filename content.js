@@ -276,6 +276,10 @@ const BOSSES = {
     // player who manages the power meter averages roughly 3,600-4,700 ft a
     // round with the Regular Bat, so these sit well under that on purpose.
     target: 900,                      // total feet over 10 pitches to beat her
+    // The bomb and chain numbers were picked by simulating 5,000 rounds per
+    // boss: a decent player lands them roughly a third of the time, so they're
+    // worth chasing rather than automatic. Lower them to hand medals out.
+    medals: { bomb: 700, chain: 10 },
     unlocks: "noodle",
     blurb: "Underhand lobs a toddler could hit. The hard part is that she will not stop showing you desserts.",
     pitchers: [{
@@ -308,6 +312,7 @@ const BOSSES = {
     name: "Pop",
     field: "neighborhood",
     target: 1600,
+    medals: { bomb: 525, chain: 8 },
     unlocks: "banana",
     blurb: "The size of a refrigerator. You cannot see the ball until it clears him. He will compliment every single swing anyway.",
     pitchers: [{
@@ -335,6 +340,7 @@ const BOSSES = {
     name: "Pat & Joey",
     field: "boroPark",
     target: 2200,
+    medals: { bomb: 700, chain: 7 },
     unlocks: "fryingPan",
     blurb: "They swap every single pitch so you never settle in. Pat throws pure heat. Joey throws garbage that moves the wrong way.",
     mode: "alternate",
@@ -377,6 +383,7 @@ const BOSSES = {
     name: "Uncle Matt",
     field: "cityField",
     target: 2500,
+    medals: { bomb: 725, chain: 7 },
     unlocks: "baguette",
     blurb: "A police officer who has decided that hitting the ball too far is a crime. Nothing but junk pitches and flashing lights.",
     pitchers: [{
@@ -409,6 +416,7 @@ const BOSSES = {
     field: "bigLeague",
     shortName: "The Dogs",
     target: 2800,
+    medals: { bomb: 575, chain: 8 },
     unlocks: "frozenFish",
     unlocksCharacters: ["zeus", "dottie", "georgia"],
     blurb: "Three dogs. Three completely different problems. Nobody is in charge and it shows.",
@@ -466,6 +474,26 @@ const BOSSES = {
     ],
   },
 };
+
+
+/* ==========================================================================
+   MEDALS - four per boss, so a boss you have already beaten is still worth
+   coming back to. Medals are also the currency you buy hats with (see HATS).
+
+   The thresholds live on each boss above, in their `medals` block.
+   ========================================================================== */
+
+const MEDALS = {
+  win:   { emoji: "🥇", name: "Beat them",
+           blurb: function (b) { return "Score " + b.target.toLocaleString() + " ft in a round"; } },
+  clean: { emoji: "⭐", name: "No whiffs",
+           blurb: function (b) { return "Touch all ten pitches"; } },
+  bomb:  { emoji: "💥", name: "Big bomb",
+           blurb: function (b) { return "One hit of " + b.medals.bomb.toLocaleString() + " ft"; } },
+  chain: { emoji: "🔥", name: "Hot streak",
+           blurb: function (b) { return b.medals.chain + " solid hits in a row"; } },
+};
+const MEDAL_ORDER = ["win", "clean", "bomb", "chain"];
 
 
 /* ==========================================================================

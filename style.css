@@ -143,6 +143,23 @@ button.danger { background: linear-gradient(#ff6b5c, #d63b2c); color: #fff; bord
 .bossrow.next { border-color: #ffe14d; background: rgba(255,225,77,.12); }
 .bossrow.beaten .nm { color: #7cf07c; }
 .bossrow.locked { opacity: .40; cursor: not-allowed; }
+.bossrow .medals { font-size: 13px; letter-spacing: 2px; margin-top: 3px; }
+/* Ghosted, but still readable - you need to see what is left to win. */
+.bossrow .medals .off { opacity: .45; filter: grayscale(.9); }
+
+/* ---- Medals on the round-over screen ---- */
+.newmedal {
+  display: block;
+  margin: 10px auto 0;
+  padding: 8px 12px;
+  max-width: 300px;
+  border: 2px solid #ffe14d;
+  border-radius: 10px;
+  background: rgba(255,225,77,.12);
+  color: #ffe14d;
+  font-size: 13px;
+}
+.newmedal b { font-size: 15px; }
 
 /* ---- Character / bat tiles ---- */
 .tiles { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }

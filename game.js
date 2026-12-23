@@ -382,6 +382,9 @@ function character() { return CHARACTERS[P().characterId]; }
 function bat() { return BATS[P().batId]; }
 function hat() { return HATS[P().hatId] || HATS.none; }
 
+// "1 medal", not "1 medals".
+function medalWord(n) { return n + (n === 1 ? " medal" : " medals"); }
+
 // Hats are unlocked by your medal total, not spent. Once you have the medals
 // the hat is yours; you never have to choose between two of them.
 function availableHats() {
@@ -598,7 +601,7 @@ function openSelect() {
     if (!versus) { save.hat = id; writeSave(); }   // solo remembers your hat
     openSelect();
   }, function (id) {
-    return "🔒 " + HATS[id].need + " medals";
+    return "🔒 " + medalWord(HATS[id].need);
   });
   document.getElementById("joke-hat").textContent = hat().joke;
 
@@ -866,7 +869,7 @@ function buildTrophies() {
     const open = won >= h.need;
     return "<div class='hatchip" + (open ? "" : " locked") + "'>" +
       "<div class='face'>" + h.emoji + "</div>" +
-      (open ? escapeHtml(h.name) : h.need + " medals") + "</div>";
+      (open ? escapeHtml(h.name) : medalWord(h.need)) + "</div>";
   }).join("") + "</div>";
 
   showScreen("screen-trophies");

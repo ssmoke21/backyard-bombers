@@ -491,27 +491,28 @@ const BOSSES = {
    `need` is how many medals you must have won IN TOTAL before a hat turns up.
    You don't spend them - once you have the medals the hat is yours forever, so
    nobody has to decide whether a hat is worth more than a crown.
-   There are 20 medals in the game, so the last hat needs every single one.
+   A ball cap is free from the start so there is always a hat to put on, and
+   there are 20 medals in the game, so the last hat needs every single one.
    ========================================================================== */
 
 const HATS = {
   none:     { name: "No Hat",      emoji: "➖",  need: 0,
               joke: "Just your own hair, out in the open. Very brave." },
-  cap:      { name: "Ball Cap",    emoji: "🧢", need: 1,
+  cap:      { name: "Ball Cap",    emoji: "🧢", need: 0,
               joke: "A baseball hat, for baseball. Nobody can fault the logic." },
-  sunHat:   { name: "Nana's Sun Hat", emoji: "👒", need: 2,
+  sunHat:   { name: "Nana's Sun Hat", emoji: "👒", need: 1,
               joke: "Borrowed from the garden. She says you can keep it." },
-  helmet:   { name: "Safety Helmet", emoji: "⛑️", need: 4,
+  helmet:   { name: "Safety Helmet", emoji: "⛑️", need: 3,
               joke: "Uncle Matt will not let you bat without it. He is not joking." },
-  bucket:   { name: "Bucket",      emoji: "🪣",  need: 6,
+  bucket:   { name: "Bucket",      emoji: "🪣",  need: 5,
               joke: "It is a bucket. On your head. You cannot see a thing." },
-  duck:     { name: "Rubber Duck", emoji: "🦆", need: 9,
+  duck:     { name: "Rubber Duck", emoji: "🦆", need: 8,
               joke: "He rides up there now. He has opinions about your swing." },
-  party:    { name: "Party Hat",   emoji: "🎉", need: 12,
+  party:    { name: "Party Hat",   emoji: "🎉", need: 11,
               joke: "Every single pitch is a celebration. Exhausting, honestly." },
-  pineapple:{ name: "Pineapple",   emoji: "🍍", need: 15,
+  pineapple:{ name: "Pineapple",   emoji: "🍍", need: 14,
               joke: "Nobody has asked why. Everybody has noticed." },
-  topHat:   { name: "Top Hat",     emoji: "🎩", need: 18,
+  topHat:   { name: "Top Hat",     emoji: "🎩", need: 17,
               joke: "An extremely fancy hat for an extremely silly game." },
   crown:    { name: "The Crown",   emoji: "👑", need: 20,
               joke: "Every medal in the game. You have earned the right to be smug." },
